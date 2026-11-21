@@ -1,0 +1,58 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import { getCollection } from "astro:content";
+import p5Url from "p5/lib/p5.min.js?url";
+import { artSlug, formatDate, hasSketch } from "../../lib/art";
+import "../../styles/global.css";
+
+export async function getStaticPaths() {
+	const art = await getCollection("index", hasSketch);
+	return art.map((entry) => ({ params: { slug: artSlug(entry) }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { title, sketch = [], libs } = entry.data;
+
+// Sketch files live next to the entry's index.md; inline them in order.
+const dir = path.dirname(entry.filePath!);
+const sketchCode = sketch.map((file) => fs.readFileSync(path.join(dir, file), "utf8"));
+const sharedLibs = ["util", "colors", ...libs].map((lib) => `/art/lib/${lib}.js`);
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title} — Sam Webster</title>
+	</head>
+	<body class="overflow-hidden bg-neutral-100">
+		<!-- Sketches create a window-sized canvas and attach it here -->
+		<div id="canvas_container" class="fixed inset-0"></div>
+
+		<header class="fixed inset-x-0 top-0 z-10 flex items-center gap-2 p-3 text-sm">
+			<a href="/" class="control">&larr; Back</a>
+			<h1 class="control mr-auto truncate font-medium">
+				{title} <span class="font-normal text-neutral-500">· {formatDate(entry.data)}</span>
+			</h1>
+			<!-- Sketches wire up regeneration to #reset-button themselves -->
+			<button id="reset-button" type="button" class="control cursor-pointer">&#8635; Regenerate</button>
+		</header>
+
+		<script is:inline src={p5Url}></script>
+		{sharedLibs.map((src) => <script is:inline src={src} />)}
+		{sketchCode.map((code) => <script is:inline set:html={code} />)}
+	</body>
+</html>
+
+<style>
+	@reference "../../styles/global.css";
+	/* Global so controls that sketches add to the header get the same style */
+	:global(.control) {
+		@apply rounded-full bg-white/85 px-3 py-1.5 shadow-sm backdrop-blur hover:bg-white;
+	}
+	h1:global(.control) {
+		@apply hover:bg-white/85;
+	}
+</style>

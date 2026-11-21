@@ -1,0 +1,169 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { Image } from "astro:assets";
+import { TYPES } from "../lib/types";
+import { artSlug, formatDate, hasSketch } from "../lib/art";
+
+interface Props {
+	entry: CollectionEntry<"index">;
+}
+const { entry } = Astro.props;
+const d = entry.data;
+const image = d.image;
+const type = TYPES[d.type];
+
+const id = `item-${entry.id.replace(/[^a-zA-Z0-9-]/g, "-")}`;
+const shortTitle = d.titleBrief ?? d.title;
+const date = formatDate(d);
+
+// Artworks link to their own sketch page; everything else opens an info card.
+const href = hasSketch(entry) ? `/art/${artSlug(entry)}` : undefined;
+const Tile = href ? "a" : "button";
+const tileProps: Record<string, string> = href ? { href } : { type: "button", "data-open": id };
+const links = Object.entries(d.links);
+const pub = d.publicationMetadata;
+---
+
+<li data-type={d.type}>
+	<Tile
+		{...tileProps}
+		class="group relative block aspect-square w-full cursor-pointer overflow-hidden bg-neutral-100"
+		aria-label={`${shortTitle} (${type.label}, ${date})`}
+	>
+		{
+			image ? (
+				<Image
+					src={image}
+					alt=""
+					widths={[300, 600]}
+					sizes="(min-width: 1024px) 230px, (min-width: 768px) 25vw, 33vw"
+					class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+				/>
+			) : (
+				<span class="flex h-full items-center justify-center p-2 text-center text-xs sm:text-sm">{shortTitle}</span>
+			)
+		}
+		<!-- Always-visible type label -->
+		<span class={`absolute top-1.5 left-1.5 z-10 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide shadow-sm sm:text-[11px] ${type.chip}`}>
+			{type.label}
+		</span>
+		<!-- Hover/focus overlay -->
+		<span class="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 to-transparent p-2 text-left text-white opacity-0 transition duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+			<span class="text-[10px] uppercase tracking-wide opacity-80">{date}</span>
+			<span class="text-sm font-medium leading-tight">{shortTitle}</span>
+		</span>
+	</Tile>
+
+	{!href && (
+	<dialog
+		id={id}
+		class="info-card m-auto max-h-[90dvh] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto rounded-xl p-0 shadow-2xl"
+	>
+		<button
+			type="button"
+			data-close
+			aria-label="Close"
+			class="absolute top-3 right-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 text-neutral-700 shadow backdrop-blur hover:bg-white hover:text-black"
+		>
+			<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+				<path d="M6 6l12 12M18 6L6 18" />
+			</svg>
+		</button>
+		{
+			image && (
+				<Image
+					src={image}
+					alt={shortTitle}
+					widths={[600, 1200]}
+					sizes="(min-width: 672px) 672px, 100vw"
+					class="max-h-[50dvh] w-full bg-neutral-100 object-contain"
+				/>
+			)
+		}
+		<div class="p-5 sm:p-6">
+			<p class="flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+				<span class={`rounded-full px-2 py-0.5 font-medium ${type.chip}`}>{type.label}</span>
+				{date}
+			</p>
+			<h2 class="mt-2 text-lg font-semibold leading-snug">{d.title}</h2>
+			{pub?.authors.length ? <p class="mt-2 text-sm text-neutral-600">{pub.authors.join(", ")}</p> : null}
+			{pub?.venue && <p class="mt-1 text-sm italic text-neutral-600">{pub.venue}</p>}
+			{pub?.special && <p class="mt-1 text-sm text-neutral-600">{pub.special}</p>}
+			{d.description && <p class="mt-4 text-neutral-800">{d.description}</p>}
+			{
+				pub?.abstract && (
+					<details class="mt-4 text-sm text-neutral-700">
+						<summary class="cursor-pointer font-medium">Abstract</summary>
+						<p class="mt-2">{pub.abstract}</p>
+					</details>
+				)
+			}
+			{
+				links.length > 0 && (
+					<ul class="mt-5 flex flex-wrap gap-2 text-sm">
+						{links.map(([label, href]) => (
+							<li>
+								<a
+									href={href}
+									target="_blank"
+									rel="noopener"
+									class="inline-block rounded border border-neutral-300 px-2.5 py-1 hover:border-neutral-900"
+								>
+									{label} ↗
+								</a>
+							</li>
+						))}
+					</ul>
+				)
+			}
+		</div>
+	</dialog>
+	)}
+</li>
+
+<style>
+	/* Fade + slight rise on open/close; the backdrop fades too.
+	   Browsers without @starting-style simply open instantly. */
+	.info-card {
+		opacity: 0;
+		transform: translateY(12px) scale(0.98);
+		transition:
+			opacity 200ms ease,
+			transform 200ms ease,
+			overlay 200ms ease allow-discrete,
+			display 200ms ease allow-discrete;
+	}
+	.info-card[open] {
+		opacity: 1;
+		transform: none;
+	}
+	@starting-style {
+		.info-card[open] {
+			opacity: 0;
+			transform: translateY(12px) scale(0.98);
+		}
+	}
+
+	.info-card::backdrop {
+		background: rgb(0 0 0 / 0);
+		transition:
+			background 200ms ease,
+			overlay 200ms ease allow-discrete,
+			display 200ms ease allow-discrete;
+	}
+	.info-card[open]::backdrop {
+		background: rgb(0 0 0 / 0.6);
+	}
+	@starting-style {
+		.info-card[open]::backdrop {
+			background: rgb(0 0 0 / 0);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.info-card,
+		.info-card::backdrop {
+			transition: none;
+		}
+	}
+</style>
