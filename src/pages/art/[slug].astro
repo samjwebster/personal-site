@@ -8,7 +8,10 @@ import "../../styles/global.css";
 
 export async function getStaticPaths() {
 	const art = await getCollection("index", hasSketch);
-	return art.map((entry) => ({ params: { slug: artSlug(entry) }, props: { entry } }));
+	return art.map((entry) => ({
+		params: { slug: artSlug(entry) },
+		props: { entry },
+	}));
 }
 
 const { entry } = Astro.props;
@@ -16,14 +19,18 @@ const { title, sketch = [], libs } = entry.data;
 
 // Sketch files live next to the entry's index.md; inline them in order.
 const dir = path.dirname(entry.filePath!);
-const sketchCode = sketch.map((file) => fs.readFileSync(path.join(dir, file), "utf8"));
-const sharedLibs = ["util", "colors", ...libs].map((lib) => `/art/lib/${lib}.js`);
+const sketchCode = sketch.map((file) =>
+	fs.readFileSync(path.join(dir, file), "utf8"),
+);
+const sharedLibs = ["util", "colors", ...libs].map(
+	(lib) => `/art/lib/${lib}.js`,
+);
 ---
 
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" type="image/png" href="/favicon.png" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title} — Sam Webster</title>
 	</head>
@@ -32,17 +39,32 @@ const sharedLibs = ["util", "colors", ...libs].map((lib) => `/art/lib/${lib}.js`
 		<div id="canvas_container" class="fixed inset-0"></div>
 
 		<header class="fixed inset-x-0 top-0 z-10 flex items-center gap-2 p-3 text-sm">
-			<a href="/" class="control">&larr; Back</a>
+			<a href="/" class="control">
+				&larr; Back
+			</a>
 			<h1 class="control mr-auto truncate font-medium">
-				{title} <span class="font-normal text-neutral-500">· {formatDate(entry.data)}</span>
+				{title}{" "}
+				<span class="font-normal text-neutral-500">
+					· {formatDate(entry.data)}
+				</span>
 			</h1>
 			<!-- Sketches wire up regeneration to #reset-button themselves -->
-			<button id="reset-button" type="button" class="control cursor-pointer">&#8635; Regenerate</button>
+			<button
+				id="reset-button"
+				type="button"
+				class="control cursor-pointer"
+			>
+				&#8635; Regenerate
+			</button>
 		</header>
 
 		<script is:inline src={p5Url}></script>
-		{sharedLibs.map((src) => <script is:inline src={src} />)}
-		{sketchCode.map((code) => <script is:inline set:html={code} />)}
+		{sharedLibs.map((src) => (
+			<script is:inline src={src} />
+		))}
+		{sketchCode.map((code) => (
+			<script is:inline set:html={code} />
+		))}
 	</body>
 </html>
 
