@@ -65,9 +65,12 @@ function radialGradient(sX, sY, sR, eX, eY, eR, colorS, colorE){
     drawingContext.fillStyle = gradient;
 }
 
+// Accepts [x, y], [x, y, z] arrays or p5.Vectors; returns the same kind as p1
 function lerpPos(p1, p2, t) {
+    if(p1 instanceof p5.Vector) return p5.Vector.lerp(p1, p2, t);
     let x = lerp(p1[0], p2[0], t);
     let y = lerp(p1[1], p2[1], t);
+    if(p1.length > 2) return [x, y, lerp(p1[2], p2[2], t)];
     return [x, y];
 }
 
@@ -156,9 +159,12 @@ function linearStroke(start, end, start_col, end_col){
     drawingContext.strokeStyle = gradient;
 }
 
+// Same color with a new alpha. alpha < 1 is treated as a 0-1 fraction, otherwise 0-255.
+// Works regardless of the current colorMode.
 function colTrans(col, alpha) {
-    let c = color(col.levels[0], col.levels[1], col.levels[2], alpha);
-    return c;
+    let l = color(col).levels;
+    let a = constrain(alpha < 1 ? alpha : alpha / 255, 0, 1);
+    return color(`rgba(${l[0]}, ${l[1]}, ${l[2]}, ${a})`);
 }
 
 
@@ -209,10 +215,7 @@ function lerpPts(pts, t) {
 }
 
 function lerpColors(cols, t) {
-    if (t < 0 || t > 1) {
-        console.log("lerpColors: t must be between 0 and 1");
-        return null;
-    }
+    t = constrain(t, 0, 1);
     let i = floor(t * (cols.length - 1));
     let i_next = min(i + 1, cols.length - 1);
     let local_t = (t * (cols.length - 1)) - i;
@@ -240,9 +243,10 @@ function avgCol(cols) {
     return color(r, g, b, a);
 }
 
+// Points every `step` along a->b (arrays or p5.Vectors)
 function ptsAB(a, b, step) {
     let pts = [];
-    let d = dist(...a, ...b);
+    let d = a instanceof p5.Vector ? p5.Vector.dist(a, b) : dist(...a, ...b);
     let n = ceil(d/step);
     for (let i = 0; i <= n; i++) {
         pts.push(lerpPos(a, b, i/n));
@@ -428,4 +432,103 @@ function wobbleColRange(col, max = 0.1) {
     pop();
 
     return rCol;
+}
+
+/* ---- From the 2026 sketches (modfield era) ---- */
+
+function clamp(val, a, b) {
+    return min(max(val, a), b);
+}
+
+function sum(arr) {
+    return arr.reduce((a, b) => a + b, 0);
+}
+
+function zip(arrays) {
+    return arrays[0].map((_, i) => arrays.map(array => array[i]));
+}
+
+function easeInQuart(x) {
+    return x * x * x * x;
+}
+
+function easeOutQuart(x) {
+    return 1 - pow(1 - x, 4);
+}
+
+function easeInOutQuart(x) {
+    return x < 0.5 ? 8 * x * x * x * x : 1 - pow(-2 * x + 2, 4) / 2;
+}
+
+// 0 at x = 0 and 1, peaks at 1 when x = 0.5
+function invParabola(x) {
+    return -4 * (x - 0.5) * (x - 0.5) + 1;
+}
+
+function isOnScreen(pt, margin=0) {
+    return pt[0] >= -margin && pt[0] <= width + margin && pt[1] >= -margin && pt[1] <= height + margin;
+}
+
+// Same hue/saturation, brightness set to amt (0-100)
+function colBrightness(col, amt) {
+    push();
+    colorMode(HSB);
+    let newCol = color(hue(col), saturation(col), amt);
+    pop();
+    return newCol;
+}
+
+// Resamples a polyline so consecutive points are at most `step` apart
+function populatePts(pts, step) {
+    let newPts = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+        let abPts = ptsAB(pts[i], pts[i + 1], step);
+        abPts.pop(); // avoid duplicating the next segment's start
+        newPts.push(...abPts);
+    }
+    newPts.push(pts[pts.length - 1]);
+    return newPts;
+}
+
+// Resamples a polyline into evenly spaced points (by t along the vertex list) about `step` apart
+function populateVerts(verts, step) {
+    let ct = 0;
+    for(let i = 0; i < verts.length-1; i++) {
+        ct += ceil(dist(...verts[i], ...verts[i+1]) / step);
+    }
+
+    let newVerts = [];
+    let f = (t) => verts.length == 2 ? lerpPos(verts[0], verts[1], t) : lerpPts(verts, t);
+    for(let i = 0; i < ct; i++) {
+        newVerts.push(f(i / (ct - 1)));
+    }
+    return newVerts;
+}
+
+// Pixel filters: amount in [-1, 1]
+function contrastFilter(amount) {
+    amount = constrain(amount, -1, 1);
+    let factor = (259 * (amount + 1)) / (255 * (1 - amount));
+
+    loadPixels();
+    for (let i = 0; i < pixels.length; i += 4) {
+        pixels[i] = (pixels[i] - 128) * factor + 128;
+        pixels[i + 1] = (pixels[i + 1] - 128) * factor + 128;
+        pixels[i + 2] = (pixels[i + 2] - 128) * factor + 128;
+    }
+    updatePixels();
+}
+
+function saturateFilter(amount) {
+    amount = constrain(amount, -1, 1);
+    let factor = (259 * (amount + 1)) / (255 * (1 - amount));
+
+    loadPixels();
+    for (let i = 0; i < pixels.length; i += 4) {
+        let gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+        pixels[i] = (pixels[i] - gray) * factor + gray;
+        pixels[i + 1] = (pixels[i + 1] - gray) * factor + gray;
+        pixels[i + 2] = (pixels[i + 2] - gray) * factor + gray;
+    }
+    updatePixels();
 }

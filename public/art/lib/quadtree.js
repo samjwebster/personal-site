@@ -85,6 +85,10 @@ class QuadTree {
         return found;
     }
 
+    inBounds(x, y) {
+        return this.boundary.contains({x: x, y: y});
+    }
+
     debug(c=color(255)) {
         stroke(c);
         noFill();

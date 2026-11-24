@@ -18,7 +18,14 @@ class Palette {
         return this.colors[i];
     }
 
-    getFloat(t) {
+    getFloat(t, interpolate = false) {
+        if(interpolate) {
+            t = constrain(t, 0, 1);
+            let i = floor(t * (this.size - 1));
+            let j = (i + 1) % this.size;
+            let f = (t * (this.size - 1)) % 1;
+            return lerpColor(this.colors[i], this.colors[j], f);
+        }
         let i = floor(t * (this.size - 1));
         return this.colors[i];
     }
@@ -522,4 +529,83 @@ function skyBank() {
             color("#9370DB"),
         ]),
     ];
+}
+
+/* ---- RampenSau palettes (needs the "rampensau" lib) ---- */
+
+// n colors along a RampenSau hue ramp: split-complementary hues (or random, well-spaced hues),
+// randomly eased saturation/lightness, rotated to a random starting color.
+function rampensauColors(n = 10, mode = "split") {
+    let hueList;
+    if(mode == "split") {
+        hueList = rampensau.utils.scaleSpreadArray(
+            rampensau.colorUtils.colorHarmonies.splitComplementary(random() * 360),
+            n,
+            0,
+            rampensau.utils.lerpHue
+        );
+    } else if(mode == "random") {
+        hueList = rampensau.colorUtils.uniqueRandomHues({
+            startHue: random(0, 360),
+            total: n,
+            minDistance: random(20, 80),
+        });
+    }
+
+    let sRange = [0.50, 0.90];
+    let lRange = [random(0.05, 0.95), random(0.05, 0.95)];
+    while(abs(lRange[0] - lRange[1]) < 0.50) lRange = [random(0.05, 0.95), random(0.05, 0.95)];
+
+    let colors = rampensau.generateColorRamp({
+        hueList: hueList,
+        sRange: sRange,
+        lRange: lRange,
+        hEasing: randomEasingFunction(),
+        sEasing: randomEasingFunction(),
+        lEasing: randomEasingFunction(),
+        total: n,
+    });
+
+    push();
+    colorMode(HSB);
+    colors = colors.map(c => color(c[0], c[1] * 100, c[2] * 100));
+    pop();
+
+    let rotateIndex = floor(random(0, colors.length));
+    return [...colors.slice(rotateIndex), ...colors.slice(0, rotateIndex)];
+}
+
+function randomEasingFunction() {
+    let easingFunctions = [
+        (x) => x, // Linear
+        (x) => 1 - Math.cos((x * Math.PI) / 2), // Ease In Sine
+        (x) => Math.sin((x * Math.PI) / 2), // Ease Out Sine
+        (x) => -(Math.cos(Math.PI * x) - 1) / 2, // Ease In Out Sine
+        (x) => x * x, // Ease In Quad
+        (x) => 1 - (1 - x) * (1 - x), // Ease Out Quad
+        (x) => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2, // Ease In Out Quad
+        (x) => x * x * x, // Ease In Cubic
+        (x) => 1 - Math.pow(1 - x, 3), // Ease Out Cubic
+        (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, // Ease In Out Cubic
+        (x) => x * x * x * x, // Ease In Quart
+        (x) => 1 - Math.pow(1 - x, 4), // Ease Out Quart
+        (x) => x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2, // Ease In Out Quart
+        (x) => x * x * x * x * x, // Ease In Quint
+        (x) => 1 - Math.pow(1 - x, 5), // Ease Out Quint
+        (x) => x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2, // Ease In Out Quint
+        (x) => (x === 0 ? 0 : Math.pow(2, 10 * x - 10)), // Ease In Expo
+        (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x)), // Ease Out Expo
+        (x) => {
+            if (x === 0) return 0;
+            if (x === 1) return 1;
+            if (x < 0.5) return Math.pow(2, 20 * x - 10) / 2;
+            return (2 - Math.pow(2, -20 * x + 10)) / 2;
+        }, // Ease In Out Expo
+        (x) => 1 - Math.sqrt(1 - Math.pow(x, 2)), // Ease In Circ
+        (x) => Math.sqrt(1 - Math.pow(x - 1, 2)), // Ease Out Circ
+        (x) => x < 0.5 ? (1 - Math.sqrt(1 - Math.pow(2 * x, 2))) / 2 : (Math.sqrt(1 - Math.pow(-2 * x + 2, 2)) + 1) / 2, // Ease In Out Circ
+        (x, fr) => x + (-fr + Math.random() * fr * 2) * 0.5, // Relative Random 50
+        (x) => Math.random(), // Random
+    ];
+    return random(easingFunctions);
 }

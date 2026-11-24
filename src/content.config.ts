@@ -21,7 +21,7 @@ const index = defineCollection({
 		// Art only: sketch files (next to index.md) run in order on /art/<slug>, after p5
 		// and the shared /art/lib/util.js + colors.js. `libs` adds optional shared scripts.
 		sketch: z.array(z.string()).optional(),
-		libs: z.array(z.enum(["quadtree", "perlin"])).default([]),
+		libs: z.array(z.enum(["quadtree", "perlin", "rampensau", "modfield"])).default([]),
 		variant: z.string().default("default"),
 		featured: z.boolean().default(false),
 		publicationMetadata: z
